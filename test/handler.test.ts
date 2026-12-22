@@ -151,8 +151,10 @@ function makeFakeCtx(tui: FakeTui): {
 	ctx: ExtensionContext;
 	custom: ReturnType<typeof vi.fn>;
 	notify: ReturnType<typeof vi.fn>;
+	getEditorText: ReturnType<typeof vi.fn>;
 } {
 	const notify = vi.fn();
+	const getEditorText = vi.fn(() => "");
 	const custom = vi.fn(
 		(
 			factory: (
@@ -173,9 +175,25 @@ function makeFakeCtx(tui: FakeTui): {
 	);
 	const ctx = {
 		mode: "tui" as const,
-		ui: { notify, custom },
+		ui: { notify, custom, getEditorText },
+		sessionManager: { getBranch: vi.fn(() => []) },
 	} as unknown as ExtensionContext;
-	return { ctx, custom, notify };
+	return { ctx, custom, notify, getEditorText };
+}
+
+function expectedInstallHint(platform: NodeJS.Platform): RegExp | string {
+	switch (platform) {
+		case "darwin":
+			return "pbcopy";
+		case "linux":
+			return /wl-copy|xclip/;
+		case "win32":
+			return "clip.exe";
+		case "android":
+			return "termux-api";
+		default:
+			return /no clipboard tool/;
+	}
 }
 
 describe("runCopyToClipboard (CP6)", () => {
@@ -183,6 +201,7 @@ describe("runCopyToClipboard (CP6)", () => {
 	const savedVisual = process.env.VISUAL;
 	const savedPicopyEditor = process.env.PICOPY_EDITOR;
 	const savedRequireExitZero = process.env.PICOPY_REQUIRE_EXIT_ZERO;
+	const savedPrefill = process.env.PICOPY_PREFILL;
 
 	beforeEach(() => {
 		// Make the editor resolution deterministic for every happy-path test.
@@ -191,6 +210,7 @@ describe("runCopyToClipboard (CP6)", () => {
 		delete process.env.VISUAL;
 		delete process.env.PICOPY_EDITOR;
 		delete process.env.PICOPY_REQUIRE_EXIT_ZERO;
+		delete process.env.PICOPY_PREFILL;
 	});
 
 	afterEach(() => {
@@ -204,6 +224,8 @@ describe("runCopyToClipboard (CP6)", () => {
 		if (savedRequireExitZero === undefined)
 			delete process.env.PICOPY_REQUIRE_EXIT_ZERO;
 		else process.env.PICOPY_REQUIRE_EXIT_ZERO = savedRequireExitZero;
+		if (savedPrefill === undefined) delete process.env.PICOPY_PREFILL;
+		else process.env.PICOPY_PREFILL = savedPrefill;
 	});
 
 	it("happy path: editor exit 0 with content -> tui cycled, clipboard spawned with the text, info notify", async () => {
@@ -391,6 +413,52 @@ describe("runCopyToClipboard (CP6)", () => {
 		expect(fake.calls).toHaveLength(0);
 	});
 
+	it("PICOPY_PREFILL=editor writes the current prompt into the tmp file", async () => {
+		process.env.PICOPY_PREFILL = "editor";
+		const tui = makeFakeTui();
+		const { ctx, notify, getEditorText } = makeFakeCtx(tui);
+		getEditorText.mockReturnValue("draft prompt\n");
+		// Editor exits 0 without modifying the file, so the prefill is read back.
+		const fake = makeFakeSpawn({ editorExit: 0 });
+
+		await runCopyToClipboard(ctx, {
+			spawn: fake.spawn,
+			fs: { writeFile, readFile, unlink },
+			tmpdir: () => tmpdir(),
+		});
+
+		const clipboardCall = fake.calls.find((c) => CLIPBOARD_CMDS.has(c.cmd));
+		expect(clipboardCall?.stdinData).toBe("draft prompt");
+		expect(notify).toHaveBeenCalledWith(
+			expect.stringMatching(/copied 12 chars to clipboard/),
+			"info",
+		);
+	});
+
+	it("PICOPY_PREFILL=lastAssistant prefill comes from the session branch", async () => {
+		process.env.PICOPY_PREFILL = "lastAssistant";
+		const tui = makeFakeTui();
+		const { ctx } = makeFakeCtx(tui);
+		const getBranch = vi.fn(() => [
+			{
+				type: "message",
+				message: { role: "assistant", content: [{ type: "text", text: "answer" }] },
+			},
+		]);
+		(ctx.sessionManager as unknown as { getBranch: typeof getBranch }).getBranch =
+			getBranch;
+		const fake = makeFakeSpawn({ editorExit: 0 });
+
+		await runCopyToClipboard(ctx, {
+			spawn: fake.spawn,
+			fs: { writeFile, readFile, unlink },
+			tmpdir: () => tmpdir(),
+		});
+
+		const clipboardCall = fake.calls.find((c) => CLIPBOARD_CMDS.has(c.cmd));
+		expect(clipboardCall?.stdinData).toBe("answer");
+	});
+
 	it("cleans up the tmp file after a successful run", async () => {
 		const tui = makeFakeTui();
 		const { ctx } = makeFakeCtx(tui);
@@ -454,16 +522,7 @@ describe("runCopyToClipboard (CP6)", () => {
 		expect(msg).toMatch(/clipboard tool not found/);
 		// Platform-specific install tip is appended. The expected substring
 		// depends on the host running the test.
-		const expectedHint: RegExp | string =
-			process.platform === "darwin"
-				? "pbcopy"
-				: process.platform === "linux"
-					? /wl-copy|xclip/
-					: process.platform === "win32"
-						? "clip.exe"
-						: process.platform === "android"
-							? "termux-api"
-							: /no clipboard tool/;
+		const expectedHint = expectedInstallHint(process.platform);
 		if (expectedHint instanceof RegExp) {
 			expect(msg).toMatch(expectedHint);
 		} else {

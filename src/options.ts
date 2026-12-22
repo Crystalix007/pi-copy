@@ -1,4 +1,9 @@
-export type PrefillSource = "none" | "lastAssistant";
+export type PrefillSource =
+	| "none"
+	| "lastAssistant"
+	| "lastUser"
+	| "lastToolResult"
+	| "editor";
 
 export interface PiCopyOptions {
 	/** KeyId registered as the chord trigger. Default "ctrl+k". */
@@ -35,6 +40,9 @@ const FALSY_REQUIRE = new Set(["false", "0", "no", "off"]);
 const VALID_PREFILL: Record<string, PrefillSource> = {
 	none: "none",
 	lastassistant: "lastAssistant",
+	lastuser: "lastUser",
+	lasttoolresult: "lastToolResult",
+	editor: "editor",
 };
 
 function parseWindowMs(raw: string): number {
@@ -71,7 +79,7 @@ function parseChordKey(raw: string): string {
 }
 
 function parsePrefillSource(raw: string): PrefillSource {
-	// Case-insensitive; must be exactly "none" or "lastAssistant".
+	// Case-insensitive; must be one of the documented PrefillSource values.
 	const v = raw.trim().toLowerCase();
 	return VALID_PREFILL[v] ?? DEFAULT_OPTIONS.prefillSource;
 }
@@ -88,7 +96,9 @@ function parsePrefillSource(raw: string): PrefillSource {
  *   PICOPY_REQUIRE_EXIT_ZERO "true"/"1"/"yes"/"on" -> true;
  *                            "false"/"0"/"no"/"off" -> false; default true
  *   PICOPY_EDITOR            editorOverride (default undefined); empty -> undefined
- *   PICOPY_PREFILL           prefillSource: "none" | "lastAssistant" (default "none")
+ *   PICOPY_PREFILL           prefillSource: "none" | "lastAssistant" |
+ *                            "lastUser" | "lastToolResult" | "editor"
+ *                            (default "none")
  */
 export function readOptions(
 	env: Record<string, string | undefined>,
@@ -131,9 +141,8 @@ export function readOptions(
  *       -> "PICOPY_WINDOW_MS='<raw>' is not a positive integer; using 1000"
  *   PICOPY_REQUIRE_EXIT_ZERO set but not in the truthy/falsy set
  *       -> "PICOPY_REQUIRE_EXIT_ZERO='<raw>' is not recognized; defaulting to true"
- *   PICOPY_PREFILL           'lastAssistant' (any case)
- *       -> "PICOPY_PREFILL='<raw>' is reserved for a future release; ignored"
- *                            anything other than 'none'/'lastAssistant'
+ *   PICOPY_PREFILL           anything other than 'none'/'lastAssistant'/
+ *                            'lastUser'/'lastToolResult'/'editor'
  *       -> "PICOPY_PREFILL='<raw>' is invalid; using 'none'"
  *
  * PICOPY_KEY and PICOPY_EDITOR are free-form strings (any non-empty value is
@@ -149,7 +158,7 @@ export function validateOptions(
 		const n = Number.parseInt(windowMsRaw.trim(), 10);
 		if (!Number.isFinite(n) || n <= 0) {
 			warnings.push(
-				`PICOPY_WINDOW_MS='${windowMsRaw}' is not a positive integer; using 1000`,
+				`PICOPY_WINDOW_MS='${windowMsRaw}' is not a positive integer; using ${DEFAULT_OPTIONS.windowMs}`,
 			);
 		}
 	}
@@ -167,11 +176,7 @@ export function validateOptions(
 	const prefillRaw = env.PICOPY_PREFILL;
 	if (prefillRaw !== undefined) {
 		const v = prefillRaw.trim().toLowerCase();
-		if (v === "lastassistant") {
-			warnings.push(
-				`PICOPY_PREFILL='${prefillRaw}' is reserved for a future release; ignored`,
-			);
-		} else if (v !== "none") {
+		if (VALID_PREFILL[v] === undefined) {
 			warnings.push(`PICOPY_PREFILL='${prefillRaw}' is invalid; using 'none'`);
 		}
 	}

@@ -169,6 +169,24 @@ describe("PICOPY_PREFILL -> prefillSource", () => {
 		);
 	});
 
+	it("parses 'lastUser'", () => {
+		expect(readOptions({ PICOPY_PREFILL: "lastUser" }).prefillSource).toBe(
+			"lastUser",
+		);
+	});
+
+	it("parses 'lastToolResult'", () => {
+		expect(readOptions({ PICOPY_PREFILL: "lastToolResult" }).prefillSource).toBe(
+			"lastToolResult",
+		);
+	});
+
+	it("parses 'editor'", () => {
+		expect(readOptions({ PICOPY_PREFILL: "editor" }).prefillSource).toBe(
+			"editor",
+		);
+	});
+
 	it("falls back to 'none' on an unrecognized value", () => {
 		expect(readOptions({ PICOPY_PREFILL: "foo" }).prefillSource).toBe("none");
 	});
@@ -330,16 +348,15 @@ describe("validateOptions", () => {
 	});
 
 	describe("PICOPY_PREFILL", () => {
-		it("warns that 'lastAssistant' is reserved (not implemented in v1)", () => {
-			expect(validateOptions({ PICOPY_PREFILL: "lastAssistant" })).toEqual([
-				"PICOPY_PREFILL='lastAssistant' is reserved for a future release; ignored",
-			]);
-		});
+		it.each(["lastAssistant", "lastUser", "lastToolResult", "editor"])(
+			"does not warn on valid %s",
+			(v) => {
+				expect(validateOptions({ PICOPY_PREFILL: v })).toEqual([]);
+			},
+		);
 
-		it("warns that 'LASTASSISTANT' (case-insensitive) is reserved", () => {
-			expect(validateOptions({ PICOPY_PREFILL: "LASTASSISTANT" })).toEqual([
-				"PICOPY_PREFILL='LASTASSISTANT' is reserved for a future release; ignored",
-			]);
+		it("does not warn on case-insensitive LASTASSISTANT", () => {
+			expect(validateOptions({ PICOPY_PREFILL: "LASTASSISTANT" })).toEqual([]);
 		});
 
 		it("warns on an unrecognized value", () => {

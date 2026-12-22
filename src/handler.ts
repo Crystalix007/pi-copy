@@ -8,6 +8,7 @@ import { Text, type TUI } from "@earendil-works/pi-tui";
 import { copyAndNotify } from "./clipboard-flow.js";
 import { resolveEditorCmd, type ResolvedEditor } from "./editor.js";
 import { readOptions } from "./options.js";
+import { resolvePrefill } from "./prefill.js";
 
 /**
  * Injectable seams for `runCopyToClipboard` so the orchestration can be unit
@@ -37,8 +38,9 @@ interface EditorResult {
 }
 
 /**
- * Open `$VISUAL`/`$EDITOR` on an empty tmp file with proper TTY handoff, then
- * on a clean exit copy the buffer to the system clipboard. A non-zero or null
+ * Open `$VISUAL`/`$EDITOR` on a tmp file (prefilled per `PICOPY_PREFILL`, or
+ * empty) with proper TTY handoff, then on a clean exit copy the buffer to the
+ * system clipboard. A non-zero or null
  * (signal/crash) exit leaves the clipboard untouched — configurable via
  * `PICOPY_REQUIRE_EXIT_ZERO=0` to still copy on a non-zero-but-not-null exit;
  * a null exit (signal/crash) is never copied regardless.
@@ -59,11 +61,12 @@ export async function runCopyToClipboard(
 		return;
 	}
 
+	const env = process.env as Record<string, string | undefined>;
+	const options = readOptions(env);
+	const prefill = resolvePrefill(ctx, options.prefillSource);
+
 	// 2. Resolve editor from env.
-	const resolved = resolveEditorCmd(
-		process.env as Record<string, string | undefined>,
-		process.platform,
-	);
+	const resolved = resolveEditorCmd(env, process.platform);
 	if (resolved === null) {
 		ctx.ui.notify("pi-copy: set $VISUAL or $EDITOR", "error");
 		return;
@@ -77,7 +80,7 @@ export async function runCopyToClipboard(
 	const launchResult = await ctx.ui.custom<EditorResult>(
 		(tui, _theme, _kb, done) => {
 			const component = new Text("Launching $EDITOR…", 0, 0);
-			void runEditor(tui, resolved, deps)
+			void runEditor(tui, resolved, deps, prefill)
 				.then(done)
 				.catch((err: unknown) => {
 					console.error("pi-copy editor launch failed:", err);
@@ -88,9 +91,6 @@ export async function runCopyToClipboard(
 	);
 
 	// 4. Exit-code gate. A null exit (signal/crash) NEVER copies.
-	const options = readOptions(
-		process.env as Record<string, string | undefined>,
-	);
 	const allowExit =
 		launchResult.exitCode === 0 ||
 		(!options.requireExitZero && launchResult.exitCode !== null);
@@ -111,7 +111,7 @@ export async function runCopyToClipboard(
 	// 6. Copy + notify (moved to clipboard-flow.ts).
 	await copyAndNotify(ctx, launchResult.content, {
 		platform: process.platform,
-		env: process.env as Record<string, string | undefined>,
+		env,
 		spawn: deps.spawn ?? spawn,
 	});
 }
@@ -119,7 +119,7 @@ export async function runCopyToClipboard(
 /**
  * Module-scoped editor launch helper. Performs the TTY handoff:
  *
- *   write empty tmp file
+ *   write prefilled (or empty) tmp file
  *   tui.stop()
  *   spawn editor (async, stdio: inherit, shell on Windows)
  *   await close code
@@ -134,13 +134,14 @@ async function runEditor(
 	tui: TUI,
 	resolved: ResolvedEditor,
 	deps: LaunchDeps,
+	prefill?: string,
 ): Promise<EditorResult> {
 	const doFs = deps.fs ?? { writeFile, readFile, unlink };
 	const doSpawn = deps.spawn ?? spawn;
 	const dir = deps.tmpdir ?? tmpdir;
 	const tmpFile = join(dir(), `pi-copy-${randomBytes(6).toString("hex")}.md`);
 	try {
-		await doFs.writeFile(tmpFile, "", "utf8");
+		await doFs.writeFile(tmpFile, prefill ?? "", "utf8");
 		process.stdout.write(`Launching ${resolved.command}…\n`);
 		tui.stop();
 		const exitCode = await new Promise<number | null>((resolve) => {
