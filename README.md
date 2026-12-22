@@ -9,7 +9,7 @@ want, and on a clean save the result lands on your clipboard — without leaving
 
 ## Requirements
 
-- **[pi](https://github.com/earendil-works/pi-mono)** 0.79+ and **Node.js** 20+.
+- **[pi](https://github.com/earendil-works/pi-mono)** 1.11+ and **Node.js** 22.19+.
 - A platform clipboard tool: `pbcopy` (macOS, built in), `clip.exe` (Windows, built in),
   or `xclip` / `xsel` / `wl-copy` on Linux. If one is missing, pi-copy tells you exactly
   what to install. (Full list in [docs/reference.md](docs/reference.md#clipboard-prerequisites).)
@@ -56,12 +56,13 @@ Installing from a local clone or hacking on pi-copy? See
 | Cancel | Quit the editor non-zero (e.g. `:cq`) or just don't save |
 
 The first `Ctrl-K` only *arms* the chord and shows a hint; press `Ctrl-K` again within
-400 ms to open the editor.
+1000 ms to open the editor.
 
-> **The `Ctrl-K` key conflict.** pi-copy registers `Ctrl-K`, which shadows pi's default
-> "delete to end of line" in the prompt. To keep both, remap that to another key (e.g.
-> `Ctrl-Shift-K`) in `~/.pi/agent/keybindings.json`, or move the pi-copy chord itself with
-> `PICOPY_KEY`. Details in [docs/reference.md](docs/reference.md#the-ctrl-k-key-conflict).
+> **The `Ctrl-K` key conflict.** pi-copy intercepts `Ctrl-K` from raw terminal input,
+> which shadows pi's default "delete to end of line" in the prompt. To keep both, remap
+> that to another key (e.g. `Ctrl-Shift-K`) in `~/.pi/agent/keybindings.json`, or move the
+> pi-copy chord itself with `PICOPY_KEY`. Details in
+> [docs/reference.md](docs/reference.md#the-ctrl-k-key-conflict).
 
 ## Configuration
 
@@ -69,11 +70,11 @@ Everything is via environment variables; unset values use the defaults.
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `PICOPY_KEY` | `ctrl+k` | Key registered as the trigger (double-tap this key). |
-| `PICOPY_WINDOW_MS` | `400` | Max milliseconds between the two taps. |
+| `PICOPY_KEY` | `ctrl+k` | Key intercepted as the trigger (double-tap this key). |
+| `PICOPY_WINDOW_MS` | `1000` | Max milliseconds between the two taps. |
 | `PICOPY_REQUIRE_EXIT_ZERO` | `true` | Copy only when the editor exits `0`. Set `0` to copy on any non-crash exit. |
 | `PICOPY_EDITOR` | *unset* | Override `$VISUAL` / `$EDITOR` for the editor command. |
-| `PICOPY_PREFILL` | `none` | Reserved for a future release (`lastAssistant` is accepted but ignored). |
+| `PICOPY_PREFILL` | `none` | Prefill the buffer with `lastAssistant`, `lastUser`, `lastToolResult`, or `editor` (current prompt); `none` opens empty. |
 
 Editor resolution: `PICOPY_EDITOR` > `$VISUAL` > `$EDITOR`. Example:
 `export VISUAL="code --wait"`.
@@ -84,7 +85,7 @@ prereqs per platform, and keybinding remapping — see [docs/reference.md](docs/
 ## Troubleshooting
 
 **Nothing happens on `Ctrl-K Ctrl-K`.** You must be in interactive (TUI) mode, and press
-`Ctrl-K` **twice** within 400 ms — the first tap only arms it. (If you set `PICOPY_KEY`,
+`Ctrl-K` **twice** within 1000 ms — the first tap only arms it. (If you set `PICOPY_KEY`,
 double-tap that key instead.)
 
 **Clipboard unchanged after I quit the editor.** The editor exited non-zero. Save before

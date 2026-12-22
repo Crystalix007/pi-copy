@@ -18,6 +18,8 @@ the clipboard without leaving pi, using the editor you already know.
 ## Scope (v1)
 
 - Double-tap **`Ctrl-K`** chord triggers the flow (key is configurable).
+- Optional prefill from pi output/state via `PICOPY_PREFILL`: `lastAssistant`,
+  `lastUser`, `lastToolResult`, or `editor` (current prompt text).
 - Respects `$VISUAL` then `$EDITOR` for the editor command.
 - Cross-platform clipboard write:
   - macOS → `pbcopy`
@@ -31,7 +33,5 @@ the clipboard without leaving pi, using the editor you already know.
 
 ## Out of scope (future enhancements)
 
-- Pre-filling the buffer from pi's output text (last assistant message / last tool
-  result / current selection).
 - Kill-ring or paste-back integration.
 - A persistent history of clipped blocks.

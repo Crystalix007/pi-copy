@@ -11,11 +11,11 @@ time — **one warning per invalid value**.
 
 | Variable | Default | Valid values | Effect |
 | --- | --- | --- | --- |
-| `PICOPY_KEY` | `ctrl+k` | Any non-empty string | The key registered as the trigger. The double-tap is detected on this single key. (Free-form — no warning for odd values.) |
-| `PICOPY_WINDOW_MS` | `400` | Positive integer (ms) | Max time between the first and second tap. A second tap within the window fires; a later tap re-arms. |
+| `PICOPY_KEY` | `ctrl+k` | Any non-empty string | The key intercepted as the trigger. The double-tap is detected on this single key. (Free-form — no warning for odd values.) |
+| `PICOPY_WINDOW_MS` | `1000` | Positive integer (ms) | Max time between the first and second tap. A second tap within the window fires; a later tap re-arms. |
 | `PICOPY_REQUIRE_EXIT_ZERO` | `true` | Truthy: `true`/`1`/`yes`/`on`; falsy: `false`/`0`/`no`/`off` (case-insensitive) | If `true`, copy **only** when the editor exits `0`. If `false`, copy on any non-null exit (a signal/crash exit still never copies). |
 | `PICOPY_EDITOR` | _unset_ | Any non-empty command string (whitespace-split) | Overrides `$VISUAL` / `$EDITOR`. Empty is treated as unset. |
-| `PICOPY_PREFILL` | `none` | `none` or `lastAssistant` | `lastAssistant` is **reserved for a future release** — accepted but ignored in v1. Any other value is invalid and falls back to `none`. |
+| `PICOPY_PREFILL` | `none` | `none`, `lastAssistant`, `lastUser`, `lastToolResult`, `editor` (case-insensitive) | Initial buffer content: `lastAssistant` = latest assistant text, `lastUser` = latest user prompt, `lastToolResult` = latest tool result text, `editor` = current pi prompt text. If the chosen source has no content, the buffer opens empty. Any other value is invalid and falls back to `none`. |
 
 For example, to use `Ctrl-L Ctrl-L`, a faster double-tap window, and relax the exit gate:
 
@@ -68,8 +68,10 @@ Other platforms (FreeBSD, OpenBSD, AIX, etc.) are unsupported in v1.
 ## The `Ctrl-K` key conflict
 
 There is no native key-chord support in pi — a `KeyId` is a single key combo like
-`"ctrl+k"`, not a sequence. pi-copy implements `Ctrl-K Ctrl-K` by registering `ctrl+k` and
-detecting the double-tap inside the handler.
+`"ctrl+k"`, not a sequence. pi 1.11 also reserves built-in editor shortcuts such as
+`ctrl+k` and skips extension shortcuts that conflict with them. pi-copy therefore listens
+to raw terminal input (`ctx.ui.onTerminalInput`) and detects the double-tap on the
+configured chord key itself.
 
 **This shadows pi's default `ctrl+k` binding**, `tui.editor.deleteToLineEnd`
 (delete-to-end-of-line) in the prompt editor. The first tap only "arms" the chord (no text
@@ -97,10 +99,13 @@ export PICOPY_KEY="ctrl+l"
 ```
 
 Note that `PICOPY_KEY` is an **environment variable**, not a keybinding — it controls the
-key pi-copy registers, independently of `keybindings.json`.
+key pi-copy intercepts, independently of `keybindings.json`.
 
 ## Behavior notes
 
+- **Prefill happens before the editor opens.** `PICOPY_PREFILL` writes the selected
+  source's text into the scratch buffer; the exit-code gate and clipboard flow are
+  otherwise unchanged.
 - **One trailing newline is stripped** from the copied text. If your buffer ends with a
   single `\n` it is removed; further trailing newlines are kept.
 - **Warnings are per invalid value.** Each invalid environment variable logs its own
@@ -116,7 +121,7 @@ key pi-copy registers, independently of `keybindings.json`.
 **Nothing happens when I press `Ctrl-K Ctrl-K`.**
 You must be in **interactive (TUI) mode** — pi-copy shows a warning and does nothing in
 `rpc`, `json`, or `print` modes. The first tap only _arms_ the chord; press `Ctrl-K` a
-second time within `PICOPY_WINDOW_MS` (default 400 ms) to fire. If you remapped the key
+second time within `PICOPY_WINDOW_MS` (default 1000 ms) to fire. If you remapped the key
 with `PICOPY_KEY`, use that key instead.
 
 **The clipboard is unchanged after I exit the editor.**
