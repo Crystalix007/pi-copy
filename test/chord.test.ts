@@ -142,13 +142,19 @@ describe("createChord", () => {
 		expect(chord.isArmed()).toBe(false);
 	});
 
-	it("default windowMs is 400 when now is injected", () => {
-		// Omitting windowMs should default to 400: t=200 still fires, t=500
-		// would not. This pins the default without depending on Date.now.
+	it("default windowMs is 1000 when now is injected", () => {
+		// Omitting windowMs should default to 1000: t=1000 still fires, t=1001
+		// would re-arm. This pins the default without depending on Date.now.
 		const { chord, setT } = makeChord();
 		setT(0);
 		expect(chord.tap()).toBe("arm");
-		setT(200);
+		setT(1000);
 		expect(chord.tap()).toBe("fire");
+
+		const { chord: c2, setT: setT2 } = makeChord();
+		setT2(0);
+		expect(c2.tap()).toBe("arm");
+		setT2(1001);
+		expect(c2.tap()).toBe("arm");
 	});
 });

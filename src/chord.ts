@@ -1,5 +1,5 @@
 export interface ChordOptions {
-	/** Max milliseconds between the first and second tap. Default 400. */
+	/** Max milliseconds between the first and second tap. Default 1000. */
 	windowMs?: number;
 	/** Time source, ms since epoch. Default Date.now. Injected in tests. */
 	now?: () => number;
@@ -38,7 +38,7 @@ export interface Chord {
  * caller is responsible for clearing its armed status hint on timeout.
  */
 export function createChord(options?: ChordOptions): Chord {
-	const windowMs = options?.windowMs ?? 400;
+	const windowMs = options?.windowMs ?? 1000;
 	const now = options?.now ?? Date.now;
 
 	let armed = false;

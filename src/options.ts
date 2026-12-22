@@ -3,7 +3,7 @@ export type PrefillSource = "none" | "lastAssistant";
 export interface PiCopyOptions {
 	/** KeyId registered as the chord trigger. Default "ctrl+k". */
 	chordKey: string;
-	/** Chord double-tap window in ms. Default 400. */
+	/** Chord double-tap window in ms. Default 1000. */
 	windowMs: number;
 	/** If true (default), only copy to clipboard when $EDITOR exits 0. */
 	requireExitZero: boolean;
@@ -22,7 +22,7 @@ export interface PiCopyOptions {
  */
 export const DEFAULT_OPTIONS: PiCopyOptions = {
 	chordKey: "ctrl+k",
-	windowMs: 400,
+	windowMs: 1000,
 	requireExitZero: true,
 	editorOverride: undefined,
 	prefillSource: "none",
@@ -84,7 +84,7 @@ function parsePrefillSource(raw: string): PrefillSource {
  *
  * Recognized env vars:
  *   PICOPY_KEY               chordKey (default "ctrl+k")
- *   PICOPY_WINDOW_MS         windowMs, integer ms (default 400); invalid -> default
+ *   PICOPY_WINDOW_MS         windowMs, integer ms (default 1000); invalid -> default
  *   PICOPY_REQUIRE_EXIT_ZERO "true"/"1"/"yes"/"on" -> true;
  *                            "false"/"0"/"no"/"off" -> false; default true
  *   PICOPY_EDITOR            editorOverride (default undefined); empty -> undefined
@@ -128,7 +128,7 @@ export function readOptions(
  *
  * Warning rules (a SET var that is valid, or any UNSET var, produces nothing):
  *   PICOPY_WINDOW_MS         set but not a positive integer
- *       -> "PICOPY_WINDOW_MS='<raw>' is not a positive integer; using 400"
+ *       -> "PICOPY_WINDOW_MS='<raw>' is not a positive integer; using 1000"
  *   PICOPY_REQUIRE_EXIT_ZERO set but not in the truthy/falsy set
  *       -> "PICOPY_REQUIRE_EXIT_ZERO='<raw>' is not recognized; defaulting to true"
  *   PICOPY_PREFILL           'lastAssistant' (any case)
@@ -149,7 +149,7 @@ export function validateOptions(
 		const n = Number.parseInt(windowMsRaw.trim(), 10);
 		if (!Number.isFinite(n) || n <= 0) {
 			warnings.push(
-				`PICOPY_WINDOW_MS='${windowMsRaw}' is not a positive integer; using 400`,
+				`PICOPY_WINDOW_MS='${windowMsRaw}' is not a positive integer; using 1000`,
 			);
 		}
 	}

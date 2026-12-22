@@ -11,7 +11,7 @@ describe("readOptions defaults", () => {
 	it("returns documented defaults when env is empty", () => {
 		expect(readOptions({})).toEqual({
 			chordKey: "ctrl+k",
-			windowMs: 400,
+			windowMs: 1000,
 			requireExitZero: true,
 			editorOverride: undefined,
 			prefillSource: "none",
@@ -51,19 +51,19 @@ describe("PICOPY_WINDOW_MS -> windowMs", () => {
 	});
 
 	it("falls back to default on zero (non-positive)", () => {
-		expect(readOptions({ PICOPY_WINDOW_MS: "0" }).windowMs).toBe(400);
+		expect(readOptions({ PICOPY_WINDOW_MS: "0" }).windowMs).toBe(1000);
 	});
 
 	it("falls back to default on negative", () => {
-		expect(readOptions({ PICOPY_WINDOW_MS: "-5" }).windowMs).toBe(400);
+		expect(readOptions({ PICOPY_WINDOW_MS: "-5" }).windowMs).toBe(1000);
 	});
 
 	it("falls back to default on non-numeric", () => {
-		expect(readOptions({ PICOPY_WINDOW_MS: "abc" }).windowMs).toBe(400);
+		expect(readOptions({ PICOPY_WINDOW_MS: "abc" }).windowMs).toBe(1000);
 	});
 
 	it("falls back to default when unset", () => {
-		expect(readOptions({}).windowMs).toBe(400);
+		expect(readOptions({}).windowMs).toBe(1000);
 	});
 });
 
@@ -262,25 +262,25 @@ describe("validateOptions", () => {
 	describe("PICOPY_WINDOW_MS", () => {
 		it("warns on non-numeric", () => {
 			expect(validateOptions({ PICOPY_WINDOW_MS: "abc" })).toEqual([
-				"PICOPY_WINDOW_MS='abc' is not a positive integer; using 400",
+				"PICOPY_WINDOW_MS='abc' is not a positive integer; using 1000",
 			]);
 		});
 
 		it("warns on zero", () => {
 			expect(validateOptions({ PICOPY_WINDOW_MS: "0" })).toEqual([
-				"PICOPY_WINDOW_MS='0' is not a positive integer; using 400",
+				"PICOPY_WINDOW_MS='0' is not a positive integer; using 1000",
 			]);
 		});
 
 		it("warns on negative", () => {
 			expect(validateOptions({ PICOPY_WINDOW_MS: "-5" })).toEqual([
-				"PICOPY_WINDOW_MS='-5' is not a positive integer; using 400",
+				"PICOPY_WINDOW_MS='-5' is not a positive integer; using 1000",
 			]);
 		});
 
 		it("preserves the raw value (including whitespace) in the message", () => {
 			expect(validateOptions({ PICOPY_WINDOW_MS: "  junk " })).toEqual([
-				"PICOPY_WINDOW_MS='  junk ' is not a positive integer; using 400",
+				"PICOPY_WINDOW_MS='  junk ' is not a positive integer; using 1000",
 			]);
 		});
 
@@ -371,7 +371,7 @@ describe("validateOptions", () => {
 				PICOPY_PREFILL: "foo",
 			});
 			expect(w).toEqual([
-				"PICOPY_WINDOW_MS='abc' is not a positive integer; using 400",
+				"PICOPY_WINDOW_MS='abc' is not a positive integer; using 1000",
 				"PICOPY_REQUIRE_EXIT_ZERO='maybe' is not recognized; defaulting to true",
 				"PICOPY_PREFILL='foo' is invalid; using 'none'",
 			]);
